@@ -136,10 +136,12 @@ TetraJet-v2 modifications in [NOTICE](NOTICE).
 If you find this work useful, please consider citing:
 
 ```bibtex
-@article{chen2025tetrajet,
-  title={Tetrajet-v2: Accurate nvfp4 training for large language models with oscillation suppression and outlier control},
-  author={Chen, Yuxiang and Liu, Yifan and Xu, Xiaoming and Zhang, Pengle and Beyer, Michael and Rapp, Martin and Zhu, Jun and Chen, Jianfei},
-  journal={arXiv preprint arXiv:2510.27527},
-  year={2025}
+@inproceedings{
+    chen2026tetrajetv,
+    title={TetraJet-v2: Accurate {NVFP}4 Training for Large Language Models with Oscillation Suppression and Outlier Control},
+    author={Yuxiang Chen and Yifan Liu and Xiaoming Xu and Pengle Zhang and Michael Beyer and Martin Rapp and Jun Zhu and Jianfei Chen},
+    booktitle={Forty-third International Conference on Machine Learning},
+    year={2026},
+    url={https://openreview.net/forum?id=7ZQhm5HnOA}
 }
 ```
