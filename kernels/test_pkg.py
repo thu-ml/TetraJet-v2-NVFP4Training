@@ -1,3 +1,4 @@
+import os
 import torch
 from collections import defaultdict
 from contextlib import contextmanager
@@ -632,6 +633,7 @@ def test_fp8_baseline_e2e(dim=4096, batch_size=4, seq_len=1024, probe_on=False):
     for param in model.parameters():
         param.grad = None
     x.grad = None
+    os.makedirs("log", exist_ok=True)
     prof.export_chrome_trace(f"log/base_end2end_{timestamp}.json")
 
     torch.cuda.synchronize()
@@ -715,6 +717,7 @@ def test_e2e(dim=4096, batch_size=4, seq_len=1024, probe_on=False):
     for param in model.parameters():
         param.grad = None
     x.grad = None
+    os.makedirs("log", exist_ok=True)
     prof.export_chrome_trace(f"log/end2end_{timestamp}.json")
         
     torch.cuda.synchronize()

@@ -8,6 +8,13 @@ from .oscillation_reset_memeff import *
 from .utils_type import *
 from .utils import *
 
+def _run_start_iter(model, iter_num):
+    # The hooks run after every training step. A restored model starts with no snapshots.
+    if not hasattr(model, "_quant_run_start_iter"):
+        model._quant_run_start_iter = iter_num
+    return model._quant_run_start_iter
+
+
 def linear_mixprec_record(qconfig: NVFP4_QuantizerConfig, iter_num, model):
     if (not qconfig.enable_nvfp4_training
         or 1 not in qconfig.enabled_quantizers
@@ -19,18 +26,19 @@ def linear_mixprec_record(qconfig: NVFP4_QuantizerConfig, iter_num, model):
     if outlier_conf.X_chan_select_mode not in ['norm2_record']:
         raise NotImplementedError(f"Not implemented X_chan_select_mode: '{outlier_conf.X_chan_select_mode}'")
     
-    if iter_num == outlier_conf.X_chan_record_start_iter:
+    start_iter = max(outlier_conf.X_chan_record_start_iter, _run_start_iter(model, iter_num))
+    if iter_num == start_iter:
         with maybe_summon_full_params(model):
             with torch.no_grad():
                 for _, module in model.named_modules():
-                    if check_quant_mix_linear(module):
+                    if check_quant_mix_linear(module) and not module.mix_channel_done.item():
                         module.start_channel_outlier_accumulate()
         
-    if iter_num == outlier_conf.X_chan_record_start_iter + outlier_conf.X_chan_record_iters:
+    if iter_num == start_iter + outlier_conf.X_chan_record_iters:
         with maybe_summon_full_params(model):
             with torch.no_grad():
                 for _, module in model.named_modules():
-                    if check_quant_mix_linear(module):
+                    if check_quant_mix_linear(module) and not module.mix_channel_done.item():
                         module.sync_channel_accumulate_and_update_idx()
 
 def linear_oscillation_reset_with_mix(qconfig: NVFP4_QuantizerConfig, iter_num, model):
@@ -43,6 +51,10 @@ def linear_oscillation_reset_with_mix(qconfig: NVFP4_QuantizerConfig, iter_num, 
         return
     
     osci_conf: OscillationPerturb_Config = qconfig.osci_perturb_setting
+    # Skip partial periods: snapshots are not saved in checkpoints.
+    period_start = iter_num - iter_num % osci_conf.perturb_period
+    if period_start < max(osci_conf.perturb_start_iter, _run_start_iter(model, iter_num)):
+        return
     
     if osci_conf.detect_type == 'bin_edge':
         if iter_num % osci_conf.perturb_period == 0 and iter_num >= osci_conf.perturb_start_iter:

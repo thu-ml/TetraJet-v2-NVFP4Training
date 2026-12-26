@@ -21,14 +21,14 @@ quant_nvfp4:
   outlier_conf:
     X_chan_select: true
     X_chan_select_bwd: true
-    X_top_channels_ratio: 0.1
+    X_top_channels_ratio: 0.1  # The kernel rounds the FP8 channel count up to a multiple of 128.
     X_chan_record_start_iter: 501
     X_chan_record_iters: 50
     outlier_fp8_matmul: true
   osci_perturb_setting:
     apply_perturb: true
     perturb_start_iter: 35000
-    perturb_period: 400
+    perturb_period: 200
     detect_type: distance_ratio_memeff
     detect_DistRatio_iters: 50
     detect_DistRatio_thrd: 8

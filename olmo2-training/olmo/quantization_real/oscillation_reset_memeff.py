@@ -25,14 +25,15 @@ def _get_bin_width(w_q_fp4val: torch.Tensor):
 
 def _pick_track_indices_by_bin_center_distance(w: torch.Tensor, sample_percent: float) -> torch.Tensor:
     numel = w.numel()
+    index_dtype = torch.int32 if numel <= torch.iinfo(torch.int32).max else torch.int64
     if numel == 0:
-        return torch.empty(0, dtype=torch.long, device=w.device)
+        return torch.empty(0, dtype=index_dtype, device=w.device)
 
     sample_percent = float(sample_percent)
     if sample_percent <= 0:
-        return torch.empty(0, dtype=torch.long, device=w.device)
+        return torch.empty(0, dtype=index_dtype, device=w.device)
     if sample_percent >= 100:
-        return torch.arange(numel, device=w.device, dtype=torch.long)
+        return torch.arange(numel, device=w.device, dtype=index_dtype)
 
     w_q, w_os, w_is = tetrajetv2.quant_fp4(w, 0)
     w_qdq = tetrajetv2.dequant_fp4(w_q, w_os, w_is)
@@ -45,7 +46,7 @@ def _pick_track_indices_by_bin_center_distance(w: torch.Tensor, sample_percent: 
     score = score.reshape(-1)
 
     k = min(numel, max(1, int(math.ceil(numel * sample_percent / 100.0))))
-    return torch.topk(score, k=k, largest=True, sorted=False).indices.to(torch.long)
+    return torch.topk(score, k=k, largest=True, sorted=False).indices.to(index_dtype)
 
 
 _last_linear_weights = {}
@@ -61,7 +62,7 @@ def check_mix_channel_done_memeff(name):
 
 
 def query_quant_risk_ratio_memeff(name):
-    ret = _distance_Wqdq[name] / _distance_Wfp[name]
+    ret = _distance_Wqdq[name].float() / _distance_Wfp[name].float()
     ret[_distance_Wfp[name] == 0] = 0
     return ret
 
@@ -85,9 +86,9 @@ def quant_weight_dist_init_snapshots_memeff(model, sample_percent: float = 10.0)
 
                 idx = _pick_track_indices_by_bin_center_distance(w, sample_percent=sample_percent)
                 w_flat = w.reshape(-1)
-                w_snap = w_flat[idx].clone()
+                w_snap = w_flat[idx].bfloat16()
                 w_qdq = tetrajetv2.dequant_fp4(*tetrajetv2.quant_fp4(w, 0))
-                w_qdq_snap = w_qdq.reshape(-1)[idx].clone()
+                w_qdq_snap = w_qdq.reshape(-1)[idx].bfloat16()
 
                 _track_indices[name] = idx
                 _last_linear_weights[name] = w_snap
@@ -107,14 +108,14 @@ def quant_weight_dist_track_memeff(model):
                     w = module.weight.detach()
 
                 idx = _track_indices[name]
-                w_cur = w.reshape(-1)[idx]
+                w_cur = w.reshape(-1)[idx].bfloat16()
                 w_prev = _last_linear_weights[name]
                 w_prev_qdq = _last_linear_weights_qdq[name]
                 w_qdq_full = tetrajetv2.dequant_fp4(*tetrajetv2.quant_fp4(w, 0))
-                w_qdq = w_qdq_full.reshape(-1)[idx]
+                w_qdq = w_qdq_full.reshape(-1)[idx].bfloat16()
 
-                _distance_Wqdq[name] += (w_qdq - w_prev_qdq).abs()
-                _distance_Wfp[name] += (w_cur - w_prev).abs()
+                _distance_Wqdq[name] += (w_qdq.float() - w_prev_qdq).abs()
+                _distance_Wfp[name] += (w_cur.float() - w_prev).abs()
                 _last_linear_weights[name] = w_cur.clone()
                 _last_linear_weights_qdq[name] = w_qdq.clone()
 
